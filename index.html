@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LiveLyric — Tradutor de Músicas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .glass {
+      background: rgba(24, 24, 27, 0.85);
+      backdrop-filter: blur(12px);
+    }
+    .wave-bar {
+      transition: height 0.08s ease;
+    }
+    /* Esconde scrollbar mas mantém scroll */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="h-[100dvh] flex flex-col overflow-hidden">
+
+  <!-- Header -->
+  <header class="glass border-b border-zinc-800 px-4 py-3 flex items-center justify-between shrink-0 z-10">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-zinc-950 font-bold text-lg shadow-lg shadow-emerald-500/20">
+        ♪
+      </div>
+      <div>
+        <h1 class="text-base font-bold leading-tight tracking-tight">LiveLyric</h1>
+        <div class="flex items-center gap-1.5">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+          <span id="statusText" class="text-[11px] text-zinc-400">Em espera</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="clearBtn" title="Limpar histórico" class="p-2 rounded-lg bg-zinc-800/80 text-zinc-300 hover:text-white active:scale-95 transition">
+        🗑️
+      </button>
+      <button id="settingsBtn" title="Configurar API Key" class="p-2 rounded-lg bg-zinc-800/80 text-zinc-300 hover:text-white active:scale-95 transition">
+        ⚙️
+      </button>
+    </div>
+  </header>
+
+  <!-- Barra de Idiomas -->
+  <div class="bg-zinc-900/60 border-b border-zinc-800/80 px-4 py-2 flex items-center justify-between gap-2 shrink-0 text-xs">
+    <select id="sourceLang" class="flex-1 bg-zinc-800 text-zinc-100 rounded-lg px-2.5 py-2 border border-zinc-700 outline-none focus:border-emerald-500">
+      <option value="en-US">Inglês (EN)</option>
+      <option value="ja-JP">Japonês (JA)</option>
+      <option value="es-ES">Espanhol (ES)</option>
+      <option value="ko-KR">Coreano (KO)</option>
+      <option value="fr-FR">Francês (FR)</option>
+      <option value="it-IT">Italiano (IT)</option>
+      <option value="pt-BR">Português (BR)</option>
+    </select>
+
+    <span class="text-zinc-500 font-bold">→</span>
+
+    <select id="targetLang" class="flex-1 bg-zinc-800 text-zinc-100 rounded-lg px-2.5 py-2 border border-zinc-700 outline-none focus:border-emerald-500">
+      <option value="Português do Brasil">Português (BR)</option>
+      <option value="Inglês">Inglês (EN)</option>
+      <option value="Japonês">Japonês (JA)</option>
+      <option value="Espanhol">Espanhol (ES)</option>
+    </select>
+  </div>
+
+  <!-- Área de Letras -->
+  <main id="lyricsContainer" class="flex-1 overflow-y-auto no-scrollbar px-4 py-6 flex flex-col gap-5">
+    <div id="emptyState" class="m-auto text-center max-w-xs flex flex-col items-center gap-3 py-10">
+      <div class="w-16 h-16 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-3xl">
+        🎙️
+      </div>
+      <h2 class="text-lg font-semibold text-white">Pronto para traduzir sua música</h2>
+      <p class="text-sm text-zinc-400 leading-relaxed">
+        Toque em <span class="text-emerald-400 font-medium">Ativar Live</span> abaixo para escutar pelo microfone. Se quiser traduções com contexto poético, adicione sua chave do Gemini em <span class="text-zinc-200">⚙️</span>.
+      </p>
+    </div>
+  </main>
+
+  <!-- Barra de Preview (Interim) -->
+  <div id="interimBox" class="hidden px-4 py-2 bg-zinc-900/90 border-t border-zinc-800 text-sm italic text-zinc-400 shrink-0 truncate"></div>
+
+  <!-- Rodapé / Controles -->
+  <footer class="glass border-t border-zinc-800 px-4 pt-3 pb-6 flex flex-col items-center gap-3 shrink-0">
+    <!-- Visualizador de áudio -->
+    <div id="visualizer" class="flex items-end justify-center gap-1 h-7">
+      <div class="wave-bar w-1.5 bg-emerald-400 rounded-full h-1.5"></div>
+      <div class="wave-bar w-1.5 bg-emerald-400 rounded-full h-1.5"></div>
+      <div class="wave-bar w-1.5 bg-cyan-400 rounded-full h-1.5"></div>
+      <div class="wave-bar w-1.5 bg-cyan-400 rounded-full h-1.5"></div>
+      <div class="wave-bar w-1.5 bg-emerald-400 rounded-full h-1.5"></div>
+      <div class="wave-bar w-1.5 bg-emerald-400 rounded-full h-1.5"></div>
+      <div class="wave-bar w-1.5 bg-cyan-400 rounded-full h-1.5"></div>
+    </div>
+
+    <div class="w-full max-w-sm flex items-center gap-2">
+      <button id="toggleBtn" class="flex-1 py-3.5 px-6 rounded-full font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition active:scale-95 bg-gradient-to-r from-emerald-400 to-cyan-400 text-zinc-950 shadow-lg shadow-emerald-500/25">
+        <span id="toggleIcon">🎙️</span>
+        <span id="toggleLabel">Ativar Live</span>
+      </button>
+    </div>
+
+    <p id="toast" class="hidden text-xs px-3 py-1.5 rounded-lg bg-red-950/90 border border-red-800 text-red-200 text-center w-full max-w-sm"></p>
+  </footer>
+
+  <!-- Modal de Configurações (API Key) -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 w-full max-w-sm flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">Configurações</h3>
+        <button id="closeSettingsBtn" class="text-zinc-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="apiKeyInput" class="text-xs text-zinc-400">Gemini API Key (salva localmente no seu navegador):</label>
+        <input id="apiKeyInput" type="password" placeholder="AIzaSy..." class="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500" />
+        <p class="text-[11px] text-zinc-500">
+          Opcional para testar a captura de áudio. Com a chave, a tradução usa o <b>Gemini 2.5 Flash</b> com contexto poético das últimas linhas.
+        </p>
+      </div>
+      <button id="saveSettingsBtn" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm transition">
+        Salvar
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const toggleBtn = document.getElementById('toggleBtn');
+    const toggleIcon = document.getElementById('toggleIcon');
+    const toggleLabel = document.getElementById('toggleLabel');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const lyricsContainer = document.getElementById('lyricsContainer');
+    const emptyState = document.getElementById('emptyState');
+    const interimBox = document.getElementById('interimBox');
+    const sourceLang = document.getElementById('sourceLang');
+    const targetLang = document.getElementById('targetLang');
+    const toast = document.getElementById('toast');
+    const clearBtn = document.getElementById('clearBtn');
+    const waveBars = document.querySelectorAll('.wave-bar');
+
+    // Modal
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsModal = document.getElementById('settingsModal');
+    const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+
+    let isListening = false;
+    let recognition = null;
+    let audioContext = null;
+    let analyser = null;
+    let micStream = null;
+    let animationId = null;
+    let historyContext = []; // Últimas 2 linhas para contexto
+
+    apiKeyInput.value = localStorage.getItem('livelyric_gemini_key') || '';
+
+    settingsBtn.onclick = () => settingsModal.classList.remove('hidden');
+    closeSettingsBtn.onclick = () => settingsModal.classList.add('hidden');
+    saveSettingsBtn.onclick = () => {
+      localStorage.setItem('livelyric_gemini_key', apiKeyInput.value.trim());
+      settingsModal.classList.add('hidden');
+      showToast('Configuração salva!', false);
+    };
+
+    clearBtn.onclick = () => {
+      lyricsContainer.innerHTML = '';
+      lyricsContainer.appendChild(emptyState);
+      emptyState.classList.remove('hidden');
+      historyContext = [];
+    };
+
+    function showToast(msg, isError = true) {
+      toast.textContent = msg;
+      toast.className = isError
+        ? 'text-xs px-3 py-1.5 rounded-lg bg-red-950/90 border border-red-800 text-red-200 text-center w-full max-w-sm'
+        : 'text-xs px-3 py-1.5 rounded-lg bg-emerald-950/90 border border-emerald-800 text-emerald-200 text-center w-full max-w-sm';
+      setTimeout(() => toast.classList.add('hidden'), 4500);
+    }
+
+    function setUIState(active) {
+      isListening = active;
+      if (active) {
+        toggleBtn.className = 'flex-1 py-3.5 px-6 rounded-full font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition active:scale-95 bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-600/30';
+        toggleIcon.textContent = '⏹';
+        toggleLabel.textContent = 'Parar Live';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        statusText.textContent = 'Escutando...';
+      } else {
+        toggleBtn.className = 'flex-1 py-3.5 px-6 rounded-full font-bold text-sm tracking-wide flex items-center justify-center gap-2 transition active:scale-95 bg-gradient-to-r from-emerald-400 to-cyan-400 text-zinc-950 shadow-lg shadow-emerald-500/25';
+        toggleIcon.textContent = '🎙️';
+        toggleLabel.textContent = 'Ativar Live';
+        statusDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+        statusText.textContent = 'Em espera';
+        interimBox.classList.add('hidden');
+        waveBars.forEach(b => b.style.height = '6px');
+      }
+    }
+
+    async function startVisualizer() {
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioContext.createMediaStreamSource(micStream);
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 32;
+        source.connect(analyser);
+
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        const draw = () => {
+          if (!isListening) return;
+          analyser.getByteFrequencyData(dataArray);
+          waveBars.forEach((bar, i) => {
+            const val = dataArray[i] || 0;
+            const height = Math.max(6, Math.min(28, (val / 255) * 28));
+            bar.style.height = `${height}px`;
+          });
+          animationId = requestAnimationFrame(draw);
+        };
+        draw();
+      } catch (err) {
+        showToast('Permissão de microfone negada. Verifique o HTTPS e as permissões do Chrome.');
+        stopAll();
+      }
+    }
+
+    function stopVisualizer() {
+      if (animationId) cancelAnimationFrame(animationId);
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      if (audioContext && audioContext.state !== 'closed') audioContext.close();
+      micStream = null;
+      audioContext = null;
+    }
+
+    async function translateText(text) {
+      const apiKey = localStorage.getItem('livelyric_gemini_key');
+      if (!apiKey) {
+        return '[Adicione sua Gemini API Key em ⚙️ para traduzir]';
+      }
+
+      const contextStr = historyContext.length
+        ? `Contexto das linhas anteriores:\n${historyContext.join('\n')}\n\n`
+        : '';
+
+      const prompt = `Traduza este trecho de música para ${targetLang.value} de forma natural, mantendo o sentido poético/emocional. Responda APENAS com a tradução, sem explicações ou aspas.\n\n${contextStr}Trecho atual: "${text}"`;
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.3, maxOutputTokens: 120 }
+            })
+          }
+        );
+
+        if (!res.ok) {
+          throw new Error('Falha na API do Gemini');
+        }
+
+        const data = await res.json();
+        const translated = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || text;
+        historyContext.push(`${text} -> ${translated}`);
+        if (historyContext.length > 2) historyContext.shift();
+        return translated;
+      } catch (e) {
+        return 'Erro ao traduzir (verifique sua chave API).';
+      }
+    }
+
+    function addLyricCard(original) {
+      emptyState.classList.add('hidden');
+      const card = document.createElement('div');
+      card.className = 'border-l-2 border-emerald-400 pl-3.5 py-1 flex flex-col gap-1';
+
+      const origEl = document.createElement('p');
+      origEl.className = 'text-xs text-zinc-400 leading-snug';
+      origEl.textContent = original;
+
+      const transEl = document.createElement('p');
+      transEl.className = 'text-lg font-semibold text-white leading-snug';
+      transEl.textContent = 'Traduzindo...';
+
+      card.appendChild(origEl);
+      card.appendChild(transEl);
+      lyricsContainer.appendChild(card);
+      lyricsContainer.scrollTop = lyricsContainer.scrollHeight;
+
+      return transEl;
+    }
+
+    function startRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('Seu navegador não suporta reconhecimento de voz nativo.');
+        stopAll();
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.lang = sourceLang.value;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onresult = async (event) => {
+        let interimText = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript.trim();
+          if (event.results[i].isFinal && transcript.length > 1) {
+            const targetEl = addLyricCard(transcript);
+            const translated = await translateText(transcript);
+            targetEl.textContent = translated;
+            lyricsContainer.scrollTop = lyricsContainer.scrollHeight;
+          } else {
+            interimText += transcript + ' ';
+          }
+        }
+
+        if (interimText.trim()) {
+          interimBox.textContent = interimText.trim() + '...';
+          interimBox.classList.remove('hidden');
+        } else {
+          interimBox.classList.add('hidden');
+        }
+      };
+
+      recognition.onerror = (event) => {
+        if (event.error === 'not-allowed') {
+          showToast('Microfone bloqueado pelo Chrome. Libere nas configurações do site.');
+          stopAll();
+        }
+      };
+
+      recognition.onend = () => {
+        if (isListening) {
+          try { recognition.start(); } catch (_) {}
+        }
+      };
+
+      try {
+        recognition.start();
+      } catch (e) {
+        showToast('Não foi possível iniciar o reconhecimento de voz.');
+        stopAll();
+      }
+    }
+
+    function stopAll() {
+      setUIState(false);
+      if (recognition) {
+        recognition.onend = null;
+        try { recognition.stop(); } catch (_) {}
+        recognition = null;
+      }
+      stopVisualizer();
+    }
+
+    toggleBtn.onclick = async () => {
+      if (isListening) {
+        stopAll();
+      } else {
+        setUIState(true);
+        await startVisualizer();
+        if (isListening) startRecognition();
+      }
+    };
+
+    sourceLang.onchange = () => {
+      if (isListening && recognition) {
+        recognition.stop(); // onend reinicia automaticamente com o novo idioma
+        recognition.lang = sourceLang.value;
+      }
+    };
+  </script>
+</body>
+</html>
